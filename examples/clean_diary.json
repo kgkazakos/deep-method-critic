@@ -1,0 +1,21 @@
+{
+  "title": "How remote teams adopt async standups",
+  "research_questions": [
+    "How do distributed teams adapt async standups over time?"
+  ],
+  "method": "Two-week diary study plus follow-up interviews",
+  "sample_size": 16,
+  "sampling_strategy": "purposive sampling across 4 team types until saturation",
+  "recruitment": "teams from 8 organisations of varying size",
+  "data_collection": "daily diary entries and observation of standup tools",
+  "analysis_approach": "reflexive thematic analysis; coding to saturation",
+  "claims": [
+    "Some teams reinvent standups around their timezone spread.",
+    "Async adoption tends to follow an initial friction period for these teams."
+  ],
+  "instruments": [
+    "Describe today's standup in your own words.",
+    "What, if anything, felt different about it this week?"
+  ],
+  "notes": "Instrument piloted with two participants. Researcher keeps a reflexivity journal."
+}

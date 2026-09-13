@@ -1,0 +1,21 @@
+{
+  "title": "Onboarding usability test",
+  "research_questions": [
+    "Where do new users get stuck during onboarding?"
+  ],
+  "method": "Moderated usability test, think-aloud",
+  "sample_size": 5,
+  "sampling_strategy": "recruited via user panel",
+  "recruitment": "new signups from the last 30 days",
+  "data_collection": "task success, observation, think-aloud",
+  "analysis_approach": "thematic analysis of session notes",
+  "claims": [
+    "Most users fail step 3 of onboarding.",
+    "The typical user cannot find the settings menu."
+  ],
+  "instruments": [
+    "Please complete the task of setting up your profile.",
+    "Walk me through what you're thinking as you go."
+  ],
+  "notes": "Pilot with 1 participant first to check tasks."
+}

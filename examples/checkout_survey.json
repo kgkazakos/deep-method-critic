@@ -1,0 +1,22 @@
+{
+  "title": "Do users prefer the redesigned checkout?",
+  "research_questions": [
+    "Why do users abandon the checkout?",
+    "How do users feel about the new flow?"
+  ],
+  "method": "Unmoderated survey with a satisfaction rating",
+  "sample_size": 8,
+  "sampling_strategy": "convenience sample from our mailing list",
+  "recruitment": "existing customers only",
+  "data_collection": "self-report survey",
+  "analysis_approach": "",
+  "claims": [
+    "Most users prefer the new checkout.",
+    "The redesign improves conversion."
+  ],
+  "instruments": [
+    "Don't you find the new checkout easier to use?",
+    "How much do you love the new design?"
+  ],
+  "notes": "Evaluating our own prototype before launch."
+}
