@@ -1,9 +1,9 @@
 """deep-method-critic — CPR Phase II, Frame A (Test-Time Deliberation), tool 1.
 
-Reasoning compute critiquing a study design; the deliberation trace is the
+A reasoning model's step-by-step written critique of a study design is the
 product. A deterministic methodological linter runs always (--no-llm); the
-reasoning layer is additive; verification-chain mode anchors each reasoning
-step to the linter's findings.
+model layer is additive; verification-chain mode anchors each critique step
+to the linter's findings.
 """
 
 from __future__ import annotations

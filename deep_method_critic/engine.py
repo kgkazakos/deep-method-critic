@@ -3,13 +3,13 @@
 This is a *methodological linter*: a library of encoded study-design pitfalls,
 each a pure predicate over a `StudyDesign`. It runs with no model (`--no-llm`)
 and is fully reproducible: identical input -> identical, identically-ordered
-output. The reasoning layer (llm.py) is additive and never mutates anything
+output. The model layer (llm.py) is additive and never mutates anything
 computed here.
 
 `verify_deliberation` is the other half of verification-chain mode: given the
-reasoning steps a model produced, the engine decides, deterministically,
+critique steps a model produced, the engine decides, deterministically,
 whether each step is anchored to a finding that actually fired. The model does
-not get to grade its own reasoning.
+not get to grade its own critique.
 """
 
 from __future__ import annotations
@@ -503,7 +503,7 @@ def registered_rule_ids() -> list[str]:
 def verify_deliberation(
     steps: list[DeliberationStep], items: list[CritiqueItem]
 ) -> list[DeliberationStep]:
-    """Deterministically grade each reasoning step against the findings that
+    """Deterministically grade each critique step against the findings that
     actually fired. The model's own `anchored_to` claim is treated as an
     assertion to be checked, not trusted."""
     fired = {it.rule_id for it in items}

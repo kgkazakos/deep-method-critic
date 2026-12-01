@@ -1,8 +1,8 @@
 """Data models for deep-method-critic.
 
 The tool critiques a study *design*. The rule-based core produces
-`CritiqueItem`s (a deterministic methodological linter); the reasoning
-layer produces a `DeliberationStep` trace that the engine then verifies
+`CritiqueItem`s (a deterministic methodological linter); the model
+layer produces `DeliberationStep`s (a written critique) that the engine then verifies
 against the deterministic findings. Nothing here holds synthetic data,
 so there is no Synthetic Provenance Hash (see README).
 """
@@ -30,16 +30,17 @@ __all__ = [
 AI_PARADIGM = "LLM (reasoning / test-time deliberation)"
 
 AI_PARADIGM_RATIONALE = (
-    "Critiquing a study design is an open-ended reasoning task, not a lookup. "
-    "The value is in the deliberation itself: working through competing "
-    "methodological concerns, tracing their consequences, and articulating why "
-    "a design might mislead. A reasoning model spending deliberate test-time "
-    "compute produces that trace, and the trace, not a verdict, is the product "
-    "the researcher reviews. This keeps the human as the epistemic ground: the "
-    "tool surfaces reasoning for a person to weigh rather than deciding a design "
-    "is sound. A deterministic linter runs first and always (--no-llm), and in "
-    "verification-chain mode the engine checks each reasoning step against those "
-    "deterministic findings, so the deliberation stays anchored to known facts "
+    "Critiquing a study design is open-ended work, not a lookup: weighing "
+    "competing methodological concerns, following their consequences, and "
+    "arguing why a design might mislead. A reasoning model spending deliberate "
+    "test-time compute is the right fit, and its written critique, step by step, "
+    "not a verdict, is the product the researcher reviews. The critique is the "
+    "model's justification, written as part of its answer, not a record of how "
+    "it reached it. This keeps the human as the epistemic ground: the tool "
+    "surfaces a critique for a person to weigh rather than deciding a design is "
+    "sound. A deterministic linter runs first and always (--no-llm), and in "
+    "verification-chain mode the engine checks each step against those "
+    "deterministic findings, so the critique stays anchored to known facts "
     "instead of drifting into confident invention."
 )
 
@@ -179,7 +180,7 @@ class CritiqueItem:
         }
 
 
-# --- Deliberation trace (reasoning layer, verified by the engine) ---------
+# --- Model critique steps (model layer, verified by the engine) ----------
 
 
 @dataclass

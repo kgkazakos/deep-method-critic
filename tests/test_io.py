@@ -55,5 +55,5 @@ def test_render_report_shows_verification_tags():
     steps = [DeliberationStep(index=1, thought="t", concern="sampling", anchored_to="R03", verification="verified")]
     rep = CritiqueReport(design=StudyDesign(title="T"), deliberation=steps, verify_mode=True, llm_used=True)
     text = render_report(rep)
-    assert "DELIBERATION TRACE" in text
+    assert "MODEL CRITIQUE" in text
     assert "verified" in text

@@ -1,12 +1,13 @@
-"""Reasoning layer for deep-method-critic.
+"""Model layer for deep-method-critic.
 
-This produces the *deliberation trace*: a sequence of reasoning steps a model
-works through while critiquing the design. It is strictly additive. If no
-backend is configured or a call fails, this module returns an empty trace and
+This produces the model's written critique: a sequence of steps, each arguing
+one concern about the design. Each step is a justification the model writes as
+part of its answer, not a record of its internal reasoning. It is strictly additive. If no
+backend is configured or a call fails, this module returns an empty list and
 the rule-based report stands unchanged. It never reads or mutates any value the
 engine computed.
 
-The engine, not this module, verifies the trace (see engine.verify_deliberation).
+The engine, not this module, verifies the steps (see engine.verify_deliberation).
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from .models import CritiqueItem, DeliberationStep, StudyDesign
 
 DEFAULT_MODEL = os.environ.get("CPR_LLM_MODEL", "gpt-4o-mini")
 
-# A reasoning-capable model is recommended (the deliberation trace is the
+# A reasoning-capable model is recommended (the written critique is the
 # product); any litellm-routable model works. Override with --model or
 # CPR_LLM_MODEL.
 
@@ -107,9 +108,9 @@ def deliberate(
     items: list[CritiqueItem],
     model: Optional[str] = None,
 ) -> list[DeliberationStep]:
-    """Return a deliberation trace, or [] if no backend / on any error.
+    """Return the model's critique steps, or [] if no backend / on any error.
 
-    Graceful degradation is the contract: callers treat [] as "reasoning layer
+    Graceful degradation is the contract: callers treat [] as "model layer
     unavailable" and keep the deterministic report intact."""
     try:
         import litellm  # noqa: F401

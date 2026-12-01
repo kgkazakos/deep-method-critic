@@ -35,8 +35,8 @@ def _build_report(path, no_llm, verify, model):
 
 
 _llm_opts = [
-    click.option("--no-llm", is_flag=True, help="Rule-based core only; no reasoning layer."),
-    click.option("--verify", is_flag=True, help="Verification-chain mode: engine grades each reasoning step against the findings."),
+    click.option("--no-llm", is_flag=True, help="Rule-based core only; no model layer."),
+    click.option("--verify", is_flag=True, help="Verification-chain mode: engine grades each critique step against the findings."),
     click.option("--model", default=None, help=f"litellm model (default: {DEFAULT_MODEL})."),
 ]
 
@@ -52,7 +52,7 @@ def _add_opts(fn):
 def cli():
     """deep-method-critic — test-time deliberation over a study design.
 
-    The deliberation trace is the product: the tool surfaces reasoning for a
+    The model's written critique is the product: the tool surfaces it for a
     researcher to weigh, it does not issue verdicts.
     """
 
@@ -74,12 +74,12 @@ def critique(path, no_llm, verify, model, fmt):
 @click.argument("path", type=click.Path(exists=True, dir_okay=False))
 @_add_opts
 def deliberate_cmd(path, no_llm, verify, model):
-    """Show the deliberation trace, foregrounded (reasoning layer)."""
+    """Show the model's critique, foregrounded (model layer)."""
     if no_llm:
-        click.echo("--no-llm: the deliberation trace requires a reasoning backend.", err=True)
+        click.echo("--no-llm: the model critique requires a model backend.", err=True)
         click.echo("Showing deterministic findings only.\n", err=True)
     elif not backend_available():
-        click.echo("No reasoning backend available (litellm not installed / no key).", err=True)
+        click.echo("No model backend available (litellm not installed / no key).", err=True)
         click.echo("Showing deterministic findings only.\n", err=True)
     report = _build_report(path, no_llm, verify, model)
     click.echo(render_report(report))

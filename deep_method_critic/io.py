@@ -55,14 +55,14 @@ def render_report(report: CritiqueReport, width: int = 78) -> str:
         f"[crit {bs['critical']} · major {bs['major']} · minor {bs['minor']} · info {bs['info']}]"
     )
     out.append(
-        "reasoning layer: "
+        "model layer: "
         + ("on" if report.llm_used else "off")
         + (" · verification-chain: on" if report.verify_mode else "")
     )
     out.append("")
 
     if not report.items:
-        out.append("No deterministic issues flagged. Review the deliberation trace below.")
+        out.append("No deterministic issues flagged. Review the model's critique below.")
     else:
         out.append("DETERMINISTIC FINDINGS")
         out.append("-" * width)
@@ -79,7 +79,7 @@ def render_report(report: CritiqueReport, width: int = 78) -> str:
             out.append("")
 
     if report.deliberation:
-        out.append("DELIBERATION TRACE  (the product — reasoning made visible)")
+        out.append("MODEL CRITIQUE  (the product — a written rationale, not the model's internal reasoning)")
         out.append("-" * width)
         for step in report.deliberation:
             tag = ""

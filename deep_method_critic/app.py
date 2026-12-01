@@ -213,10 +213,10 @@ with st.sidebar:
         </div>""",
         unsafe_allow_html=True,
     )
-    st.write("A methodological linter with an optional reasoning layer. It surfaces concerns for you to weigh. It never issues a verdict.")
+    st.write("A methodological linter with an optional model layer. It surfaces concerns for you to weigh. It never issues a verdict.")
     st.divider()
-    st.markdown('<div class="side-h">Reasoning layer (optional)</div>', unsafe_allow_html=True)
-    use_llm = st.toggle("Enable the deliberation trace", value=False,
+    st.markdown('<div class="side-h">Model layer (optional)</div>', unsafe_allow_html=True)
+    use_llm = st.toggle("Enable the model critique", value=False,
                         help="Runs a reasoning model to produce a step-by-step critique on top of the deterministic findings. Requires a litellm backend and an API key. Off by default; the findings work without it.")
     model = DEFAULT_MODEL
     api_key = ""
@@ -224,11 +224,11 @@ with st.sidebar:
         model = st.text_input("Model (litellm)", value=DEFAULT_MODEL, help="Any litellm-routable model. A reasoning model is recommended.")
         api_key = st.text_input("OpenAI API key (optional)", value="", type="password", help="Sets OPENAI_API_KEY for this session. For other providers set their env var before launching.")
         if not backend_available():
-            st.warning("litellm is not importable. Install it to use the reasoning layer.")
+            st.warning("litellm is not importable. Install it to use the model layer.")
     verify = st.toggle("Verification-chain mode", value=True, disabled=not use_llm,
-                       help="The engine grades each reasoning step against the deterministic findings. Only meaningful when the reasoning layer is on.")
+                       help="The engine grades each critique step against the deterministic findings. Only meaningful when the model layer is on.")
     if not use_llm:
-        st.caption("Inactive: turn the reasoning layer on to grade a trace.")
+        st.caption("Inactive: turn the model layer on to grade its critique.")
     st.divider()
     st.caption(f"paradigm · {AI_PARADIGM}")
     st.caption("Produces no synthetic data — no Provenance Hash.")
@@ -251,8 +251,8 @@ st.markdown(
 with st.expander("How to read this", expanded=False):
     st.markdown(
         "- **Deterministic findings** come from a rule-based linter that runs with no model. Same design in, same findings out, every time.\n"
-        "- **Deliberation trace** (optional) is a reasoning model working through the design step by step. The reasoning is the product, not a score.\n"
-        "- **Verification chips** are the engine's judgement, not the model's: each reasoning step is checked against the findings "
+        "- **Model critique** (optional) is a reasoning model's written, step-by-step critique of the design. Each step is a justification the model writes as part of its answer, not a record of its internal reasoning. The critique is the product, not a score.\n"
+        "- **Verification chips** are the engine's judgement, not the model's: each critique step is checked against the findings "
         "(<span class='vchip' style='background:#3f7d5a'>verified</span> anchored to a real finding · "
         "<span class='vchip' style='background:#4f3d8f'>extends</span> a concern the linter missed · "
         "<span class='vchip' style='background:#a3402f'>unverified</span> claims an anchor that did not fire).",
@@ -338,7 +338,7 @@ else:
         if verify:
             verify_deliberation(steps, items)
         if not raw:
-            st.info("Reasoning layer is on but returned nothing. Check that litellm is installed and your API key is set. The deterministic findings below are unaffected.")
+            st.info("Model layer is on but returned nothing. Check that litellm is installed and your API key is set. The deterministic findings below are unaffected.")
 
     report = CritiqueReport(design=design, items=items, deliberation=steps,
                             llm_used=llm_used, verify_mode=verify and use_llm)
@@ -354,7 +354,7 @@ else:
 
     st.markdown('<div class="sec">Deterministic findings</div>', unsafe_allow_html=True)
     if not items:
-        st.success("No deterministic issues flagged. If the reasoning layer is on, review its trace below.")
+        st.success("No deterministic issues flagged. If the model layer is on, review its critique below.")
     for it in items:
         color = SEV_COLOR[it.severity]
         st.markdown(
@@ -370,7 +370,7 @@ else:
         )
 
     if steps:
-        st.markdown('<div class="sec">Deliberation trace</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sec">Model critique</div>', unsafe_allow_html=True)
         if report.verify_mode:
             st.markdown(
                 "<div class='legend'>Engine verification: "
@@ -380,7 +380,7 @@ else:
                 unsafe_allow_html=True,
             )
         else:
-            st.caption("Reasoning made visible. Turn on verification-chain mode to grade each step.")
+            st.caption("The model's written rationale, not a record of its internal reasoning. Turn on verification-chain mode to grade each step.")
         for step in steps:
             vtag = ""
             if report.verify_mode:
