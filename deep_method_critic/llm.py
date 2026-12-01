@@ -36,7 +36,7 @@ _SYSTEM = (
     "corresponds to one of the linter's findings, cite its rule id in "
     "anchored_to; where you raise a concern the linter did not, set anchored_to "
     "to null. Do not invent rule ids. You inform a human researcher who remains "
-    "the decision-maker; surface reasoning, never a verdict.\n\n"
+    "the decision-maker; write a critique for them to weigh, never a verdict.\n\n"
     "Return ONLY a JSON array, no prose, no markdown fences. Each element: "
     '{"thought": str, "concern": str, "anchored_to": str|null}. '
     "Order steps from most to least consequential. Aim for 4-8 steps."
@@ -60,7 +60,7 @@ def _build_prompt(design: StudyDesign, items: list[CritiqueItem]) -> str:
     else:
         lines.append("- (none)")
     lines.append("")
-    lines.append("Produce your deliberation trace now as a JSON array.")
+    lines.append("Produce your step-by-step critique now as a JSON array.")
     return "\n".join(lines)
 
 
