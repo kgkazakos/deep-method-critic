@@ -55,7 +55,7 @@ def _reasoning_kwargs(model: str, effort: str) -> dict[str, Any]:
     try:
         import litellm
 
-        with _silenced():  # litellm prints a provider banner for ids it does not know
+        with _silence():  # litellm prints a provider banner for ids it does not know
 
             ok = bool(litellm.supports_reasoning(model=model))
     except Exception:
