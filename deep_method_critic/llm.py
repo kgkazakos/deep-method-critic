@@ -7,6 +7,9 @@ backend is configured or a call fails, this module returns no steps and a note t
 names the failure, and the rule-based report stands unchanged. It never reads or
 mutates any value the engine computed.
 
+Every model call has a hard wall-clock limit (default 300 s, --timeout or
+CPR_LLM_TIMEOUT); on timeout the rule-based report stands and the note says so.
+
 The engine, not this module, verifies the steps (see engine.verify_deliberation).
 """
 
@@ -17,6 +20,7 @@ import io
 import json
 import os
 import re
+import threading
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -27,6 +31,8 @@ MODEL_ENV = "CPR_LLM_MODEL"
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 DEFAULT_EFFORT = "medium"
 EFFORT_ENV = "CPR_LLM_EFFORT"
+DEFAULT_TIMEOUT = 300.0  # seconds of wall-clock time per model call
+TIMEOUT_ENV = "CPR_LLM_TIMEOUT"
 
 _SECRET = re.compile(r"(sk-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{20,})")
 
@@ -48,6 +54,50 @@ def resolve_effort(effort: Optional[str] = None) -> str:
             raise ValueError(f"{EFFORT_ENV} must be one of {', '.join(EFFORTS)}; got {env!r}")
         return env
     return DEFAULT_EFFORT
+
+
+def resolve_timeout(timeout: Optional[float] = None) -> float:
+    """Wall-clock seconds per model call. Precedence: --timeout, then CPR_LLM_TIMEOUT, then 300."""
+    raw: Any = timeout if timeout is not None else os.environ.get(TIMEOUT_ENV)
+    if raw is None or raw == "":
+        return DEFAULT_TIMEOUT
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        raise ValueError(f"timeout must be a number of seconds; got {raw!r} (from {TIMEOUT_ENV} or --timeout)")
+    if value <= 0:
+        raise ValueError(f"timeout must be more than 0 seconds; got {raw!r} (from {TIMEOUT_ENV} or --timeout)")
+    return value
+
+
+class CallTimeout(TimeoutError):
+    """The model call did not finish within the wall-clock limit."""
+
+
+def _with_deadline(fn, seconds: float):
+    """Run fn() and wait at most `seconds` of wall-clock time for it.
+
+    litellm's own `timeout` bounds each network read, so a connection that stalls while
+    still open can run far past it. This is a real limit: fn runs in a daemon thread and is
+    abandoned when time is up. It works off the main thread too (Streamlit), so no signals.
+    """
+    box: dict[str, Any] = {}
+
+    def run() -> None:
+        try:
+            box["value"] = fn()
+        except BaseException as exc:  # handed to the caller below
+            box["error"] = exc
+
+    worker = threading.Thread(target=run, name="cpr-model-call", daemon=True)
+    worker.start()
+    worker.join(seconds)
+    if worker.is_alive():
+        raise CallTimeout(f"no reply within {seconds:g} s (the time limit; raise it with --timeout "
+                          f"or {TIMEOUT_ENV})")
+    if "error" in box:
+        raise box["error"]
+    return box["value"]
 
 
 def _reasoning_kwargs(model: str, effort: str) -> dict[str, Any]:
@@ -179,14 +229,18 @@ def deliberate(
     items: list[CritiqueItem],
     model: Optional[str] = None,
     effort: Optional[str] = None,
+    timeout: Optional[float] = None,
 ) -> ModelResult:
     """Return the model's critique steps and how the call went.
 
     The deterministic report always stands. When the call fails, or the reply is
     unusable or empty, the result has no steps and a note that names the reason;
-    callers show it. Errors are never swallowed silently."""
+    callers show it. Errors are never swallowed silently. Each call is cut after
+    `timeout` seconds of wall-clock time (see resolve_timeout); a timeout is a
+    model error like any other."""
     model = resolve_model(model)
     effort = resolve_effort(effort)
+    timeout = resolve_timeout(timeout)
     try:
         import litellm  # noqa: F401
     except Exception as exc:
@@ -199,14 +253,15 @@ def deliberate(
         with _silence():
             import litellm
 
-            resp = litellm.completion(
+            resp = _with_deadline(lambda: litellm.completion(
                 model=model,
                 messages=[
                     {"role": "system", "content": _SYSTEM},
                     {"role": "user", "content": prompt},
                 ],
+                timeout=timeout,
                 **extra,
-            )
+            ), timeout)
     except Exception as exc:
         return ModelResult(model=model, effort=sent,
                            note=f"model call failed ({model}): {type(exc).__name__}: {_clean(exc)}")

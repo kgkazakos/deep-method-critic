@@ -149,3 +149,50 @@ def test_text_report_shows_effort_and_note(monkeypatch):
 def test_effort_rejects_unknown_value():
     r = CliRunner().invoke(cli, ["critique", DESIGN, "--effort", "extreme"])
     assert r.exit_code != 0
+
+
+class _Slow(_Ok):
+    def completion(self, **kwargs):
+        import time
+
+        self.calls.append(kwargs)
+        time.sleep(5)
+        return super().completion(**kwargs)
+
+
+def test_timeout_flag_cuts_the_call_and_rule_report_stands(monkeypatch):
+    import sys
+    import time
+
+    monkeypatch.delenv("CPR_LLM_TIMEOUT", raising=False)
+    fake = _Slow()
+    monkeypatch.setitem(sys.modules, "litellm", fake)
+    runner = CliRunner(mix_stderr=False) if "mix_stderr" in CliRunner.__init__.__code__.co_varnames else CliRunner()
+    t0 = time.monotonic()
+    r = runner.invoke(cli, ["critique", DESIGN, "--format", "json", "--model", "m", "--timeout", "0.3"])
+    assert time.monotonic() - t0 < 2
+    assert r.exit_code == 0
+    assert fake.calls[0]["timeout"] == 0.3
+    assert "model call failed (m): CallTimeout: no reply within 0.3 s" in r.stderr
+    got = json.loads(r.stdout)
+    assert got["model_note"].startswith("model call failed (m): CallTimeout: no reply within 0.3 s")
+    base = json.loads(CliRunner().invoke(cli, ["critique", DESIGN, "--no-llm", "--format", "json"]).output)
+    for k in ("model", "effort", "usage", "model_note"):
+        got.pop(k), base.pop(k)
+    got["summary"].pop("verify_mode"), base["summary"].pop("verify_mode")
+    assert _strip_volatile(got) == _strip_volatile(base)
+
+
+def test_timeout_flag_on_every_model_command(monkeypatch):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "litellm", _Ok())
+    for cmd in ("critique", "deliberate", "report", "export"):
+        r = CliRunner().invoke(cli, [cmd, DESIGN, "--model", "m", "--timeout", "30"])
+        assert r.exit_code == 0, (cmd, r.output)
+
+
+def test_timeout_flag_rejects_zero_and_negatives():
+    for bad in ("0", "-1", "soon"):
+        r = CliRunner().invoke(cli, ["critique", DESIGN, "--no-llm", "--timeout", bad])
+        assert r.exit_code != 0

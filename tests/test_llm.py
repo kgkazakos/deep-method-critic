@@ -222,3 +222,81 @@ def test_long_refusal_shown_whole(fake):
     text = "This request was blocked " + "y" * 400 + " see https://example.com/refusals-and-fallback"
     fake.content, fake.refusal = None, text
     assert llm.deliberate(StudyDesign(title="x"), [], model="m").note.endswith("refusals-and-fallback")
+
+
+# --- hard wall-clock limit per model call (mocked litellm; never a real call) ---
+
+
+class SlowLitellm(FakeLitellm):
+    """A completion that stalls, like a provider connection that stays open."""
+
+    def __init__(self, seconds=5.0):
+        super().__init__()
+        self.seconds = seconds
+
+    def completion(self, **kwargs):
+        import time
+
+        self.calls.append(kwargs)
+        time.sleep(self.seconds)
+        return super().completion(**kwargs)
+
+
+@pytest.fixture
+def slow(monkeypatch):
+    monkeypatch.delenv("CPR_LLM_EFFORT", raising=False)
+    monkeypatch.delenv("CPR_LLM_TIMEOUT", raising=False)
+    f = SlowLitellm()
+    monkeypatch.setitem(sys.modules, "litellm", f)
+    return f
+
+
+def test_timeout_precedence_and_validation(monkeypatch):
+    monkeypatch.delenv("CPR_LLM_TIMEOUT", raising=False)
+    assert llm.resolve_timeout(None) == llm.DEFAULT_TIMEOUT == 300
+    monkeypatch.setenv("CPR_LLM_TIMEOUT", "45")
+    assert llm.resolve_timeout(None) == 45 and llm.resolve_timeout(10) == 10
+    for bad in ("soon", "0", "-3"):
+        monkeypatch.setenv("CPR_LLM_TIMEOUT", bad)
+        with pytest.raises(ValueError, match="CPR_LLM_TIMEOUT"):
+            llm.resolve_timeout(None)
+    monkeypatch.delenv("CPR_LLM_TIMEOUT")
+    with pytest.raises(ValueError):
+        llm.resolve_timeout(0)
+
+
+def test_bad_timeout_env_fails_before_any_call(slow, monkeypatch):
+    monkeypatch.setenv("CPR_LLM_TIMEOUT", "soon")
+    with pytest.raises(ValueError, match="CPR_LLM_TIMEOUT"):
+        llm.deliberate(StudyDesign(title="x"), [], model="m")
+    assert slow.calls == []
+
+
+def test_stalled_call_is_cut_at_the_wall_clock(slow):
+    import time
+
+    t0 = time.monotonic()
+    res = llm.deliberate(StudyDesign(title="x"), [], model="m", timeout=0.3)
+    assert time.monotonic() - t0 < 2
+    assert res.note.startswith("model call failed (m): CallTimeout: no reply within 0.3 s (the time limit; "
+                               "raise it with --timeout or CPR_LLM_TIMEOUT)")
+    assert res.steps == [] and res.usage is None
+    assert slow.calls[0]["timeout"] == 0.3  # litellm's own read timeout is set too
+
+
+def test_litellm_receives_the_default_timeout(fake, monkeypatch):
+    monkeypatch.delenv("CPR_LLM_TIMEOUT", raising=False)
+    llm.deliberate(StudyDesign(title="x"), [], model="m")
+    assert fake.calls[0]["timeout"] == 300
+
+
+def test_time_limit_works_off_the_main_thread(slow):
+    # Streamlit runs the script in a worker thread, where signal-based limits cannot work.
+    import threading
+
+    box = {}
+    t = threading.Thread(target=lambda: box.update(
+        res=llm.deliberate(StudyDesign(title="x"), [], model="m", timeout=0.3)))
+    t.start()
+    t.join(3)
+    assert not t.is_alive() and "CallTimeout" in box["res"].note

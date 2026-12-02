@@ -57,6 +57,10 @@ ollama pull llama3.1           # dmc critique design.json --model ollama/llama3.
 
 Reasoning effort is picked the same way: the `--effort` flag (or the Streamlit select), then `CPR_LLM_EFFORT`, then `medium`. It takes `low`, `medium`, `high`, `xhigh` or `max`, and is sent only to models that support reasoning; litellm maps it to each provider's own setting. A provider that does not accept a level returns an error, and the note shows it. The export records the effort sent and the reasoning tokens used.
 
+Each model call has a hard time limit: `--timeout` (seconds), then `CPR_LLM_TIMEOUT`, then 300.
+It is a wall-clock limit, so a provider connection that stalls while still open is cut too.
+On timeout the rule-based result stands and the note says the call timed out.
+
 ## CLI
 
 ```bash
@@ -64,13 +68,14 @@ dmc critique examples/checkout_survey.json               # linter + model critiq
 dmc critique examples/checkout_survey.json --no-llm      # deterministic core only
 dmc critique examples/checkout_survey.json --verify      # verification-chain mode
 dmc critique examples/checkout_survey.json --effort low  # less reasoning, faster and cheaper
+dmc critique examples/checkout_survey.json --timeout 120  # per-call time limit in seconds (default 300)
 dmc deliberate examples/checkout_survey.json             # critique foregrounded
 dmc report examples/checkout_survey.json                 # full text report
 dmc export examples/checkout_survey.json -o out.json     # versioned JSON (cpr.dmc.export/1)
 dmc paradigm                                             # paradigm + rationale
 ```
 
-Every command that can call a model accepts `--no-llm`, `--verify`, `--model` and `--effort`.
+Every command that can call a model accepts `--no-llm`, `--verify`, `--model`, `--effort` and `--timeout`.
 
 ## Streamlit
 
