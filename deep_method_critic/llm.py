@@ -63,7 +63,7 @@ def _reasoning_kwargs(model: str, effort: str) -> dict[str, Any]:
     return {"reasoning_effort": effort} if ok else {}
 
 
-def _clean(text: Any, limit: int = 300) -> str:
+def _clean(text: Any, limit: int = 1000) -> str:
     """One line, no key-like strings, at most `limit` characters."""
     one = " ".join(str(text).split())
     return _SECRET.sub("[redacted]", one)[:limit]
@@ -100,15 +100,16 @@ class ModelResult:
 _SYSTEM = (
     "You are a rigorous research-methodology critic. You critique a study "
     "DESIGN, not results. You are shown the design and a set of deterministic "
-    "findings already produced by a linter (each with a rule id). Deliberate "
-    "step by step: reason through the most consequential methodological risks, "
-    "in priority order. Each step is one distinct concern. Where a step "
+    "findings already produced by a linter (each with a rule id). Write a "
+    "critique of the most consequential methodological risks, in priority "
+    "order. Each step is one distinct concern with a short written reason the "
+    "researcher can check against the design. Where a step "
     "corresponds to one of the linter's findings, cite its rule id in "
     "anchored_to; where you raise a concern the linter did not, set anchored_to "
     "to null. Do not invent rule ids. You inform a human researcher who remains "
     "the decision-maker; write a critique for them to weigh, never a verdict.\n\n"
     "Return ONLY a JSON array, no prose, no markdown fences. Each element: "
-    '{"thought": str, "concern": str, "anchored_to": str|null}. '
+    '{"reason": str, "concern": str, "anchored_to": str|null}. '
     "Order steps from most to least consequential. Aim for 4-8 steps."
 )
 
@@ -130,7 +131,7 @@ def _build_prompt(design: StudyDesign, items: list[CritiqueItem]) -> str:
     else:
         lines.append("- (none)")
     lines.append("")
-    lines.append("Produce your step-by-step critique now as a JSON array.")
+    lines.append("Write the critique now as a JSON array.")
     return "\n".join(lines)
 
 
@@ -165,7 +166,7 @@ def _parse_steps(raw: str) -> list[DeliberationStep]:
         steps.append(
             DeliberationStep(
                 index=i,
-                thought=str(el.get("thought", "")).strip(),
+                thought=str(el.get("reason") or el.get("thought") or "").strip(),
                 concern=str(el.get("concern", "")).strip(),
                 anchored_to=anchor,
             )

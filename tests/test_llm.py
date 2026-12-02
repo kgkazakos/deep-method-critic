@@ -186,9 +186,9 @@ def test_key_like_strings_redacted(fake):
 
 
 def test_note_truncated(fake):
-    fake.raise_exc = RuntimeError("x" * 1000)
+    fake.raise_exc = RuntimeError("x" * 3000)
     note = llm.deliberate(StudyDesign(title="x"), [], model="m").note
-    assert len(note) < 400
+    assert len(note) < 1100
 
 
 def test_refusal_named(fake):
@@ -203,3 +203,22 @@ def test_unusable_reply_named(fake):
     res = llm.deliberate(StudyDesign(title="x"), [], model="m")
     assert res.note.startswith("model reply unusable (m):")
     assert res.steps == []
+
+
+def test_prompt_asks_for_written_reasons_not_deliberation():
+    from deep_method_critic.llm import _SYSTEM
+    text = _SYSTEM.lower()
+    assert "reason" in text
+    for banned in ("deliberat", "step by step", "step-by-step", '"thought"', "think"):
+        assert banned not in text
+
+
+def test_parse_reads_reason_field():
+    steps = llm._parse_steps('[{"reason":"why","concern":"sampling","anchored_to":"R03"}]')
+    assert steps[0].thought == "why" and steps[0].anchored_to == "R03"
+
+
+def test_long_refusal_shown_whole(fake):
+    text = "This request was blocked " + "y" * 400 + " see https://example.com/refusals-and-fallback"
+    fake.content, fake.refusal = None, text
+    assert llm.deliberate(StudyDesign(title="x"), [], model="m").note.endswith("refusals-and-fallback")
