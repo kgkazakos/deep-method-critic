@@ -1,4 +1,4 @@
-"""The frame accent is set once, in ui_state.ACCENT. This checks .streamlit/config.toml matches it."""
+"""The app is light only, and the frame accent is set once, in ui_state.ACCENT. This checks\n.streamlit/config.toml pins light and uses that accent."""
 
 import re
 from pathlib import Path
@@ -22,15 +22,9 @@ def _tables(text: str) -> dict[str, dict[str, str]]:
     return out
 
 
-def test_both_themes_defined_with_the_frame_accent_and_no_base():
+def test_light_theme_pinned_with_the_frame_accent():
     t = _tables(CONFIG.read_text())
-    assert "base" not in t.get("theme", {}), "no base: the app follows the system light or dark setting"
-    light, dark = us.theme_tokens()
-    want = {
-        "theme.light": {"primaryColor": light["accent"], "backgroundColor": light["bg"],
-                        "secondaryBackgroundColor": light["soft"], "textColor": light["text"]},
-        "theme.dark": {"primaryColor": dark["accent"], "backgroundColor": dark["bg"],
-                       "secondaryBackgroundColor": dark["soft"], "textColor": dark["text"]},
-    }
-    for table, values in want.items():
-        assert t.get(table) == values, f"set [{table}] in .streamlit/config.toml to {values}"
+    theme = t.get("theme", {})
+    assert theme.get("base") == "light", "light only: the app's custom HTML uses light colours"
+    assert theme.get("primaryColor") == us.ACCENT
+    assert "theme.dark" not in t and "theme.light" not in t

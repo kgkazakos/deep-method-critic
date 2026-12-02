@@ -78,7 +78,7 @@ Every command that can call a model accepts `--no-llm`, `--verify`, `--model` an
 streamlit run deep_method_critic/app.py
 ```
 
-Frame A visual language: deep violet accent `#4f3d8f`, set once in `ui_state.py` and lightened for dark mode, DM Sans and DM Mono, three-column layout, cream main, card rows with severity chips. The model's critique renders as ordered step cards, with verification chips in verification-chain mode.
+Frame A visual language: deep violet accent `#4f3d8f`, set once in `ui_state.py`, light theme only, DM Sans and DM Mono, three-column layout, cream main, card rows with severity chips. The model's critique renders as ordered step cards, with verification chips in verification-chain mode.
 
 ## The rule library
 
