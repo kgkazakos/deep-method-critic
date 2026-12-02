@@ -123,8 +123,8 @@ def test_default_model_is_opus(fake):
 
 def test_effort_sent_to_reasoning_model(fake):
     res = llm.deliberate(StudyDesign(title="x"), [], model="m")
-    assert fake.calls[0]["reasoning_effort"] == "high"
-    assert res.effort == "high"
+    assert fake.calls[0]["reasoning_effort"] == "medium"
+    assert res.effort == "medium"
 
 
 def test_effort_omitted_for_non_reasoning_model(fake):
@@ -150,7 +150,7 @@ def test_no_sampling_params_sent(fake):
 
 def test_effort_precedence(monkeypatch):
     monkeypatch.delenv("CPR_LLM_EFFORT", raising=False)
-    assert llm.resolve_effort(None) == "high"
+    assert llm.resolve_effort(None) == "medium"
     monkeypatch.setenv("CPR_LLM_EFFORT", "low")
     assert llm.resolve_effort(None) == "low"
     assert llm.resolve_effort("medium") == "medium"

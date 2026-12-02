@@ -25,7 +25,7 @@ from .models import CritiqueItem, DeliberationStep, StudyDesign
 DEFAULT_MODEL = "anthropic/claude-opus-5-5"  # reasoning is the product: default to the strongest reasoner
 MODEL_ENV = "CPR_LLM_MODEL"
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
-DEFAULT_EFFORT = "high"
+DEFAULT_EFFORT = "medium"
 EFFORT_ENV = "CPR_LLM_EFFORT"
 
 _SECRET = re.compile(r"(sk-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{20,})")
@@ -37,7 +37,7 @@ def resolve_model(model: Optional[str] = None) -> str:
 
 
 def resolve_effort(effort: Optional[str] = None) -> str:
-    """Reasoning effort. Precedence: --effort, then CPR_LLM_EFFORT, then high."""
+    """Reasoning effort. Precedence: --effort, then CPR_LLM_EFFORT, then medium."""
     if effort:
         if effort not in EFFORTS:
             raise ValueError(f"effort must be one of {', '.join(EFFORTS)}; got {effort!r}")

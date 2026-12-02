@@ -55,7 +55,7 @@ export GEMINI_API_KEY=...      # dmc critique design.json --model gemini/gemini-
 ollama pull llama3.1           # dmc critique design.json --model ollama/llama3.1   (local, no key)
 ```
 
-Reasoning effort is picked the same way: the `--effort` flag (or the Streamlit select), then `CPR_LLM_EFFORT`, then `high`. It takes `low`, `medium`, `high`, `xhigh` or `max`, and is sent only to models that support reasoning; litellm maps it to each provider's own setting. A provider that does not accept a level returns an error, and the note shows it. The export records the effort sent and the reasoning tokens used.
+Reasoning effort is picked the same way: the `--effort` flag (or the Streamlit select), then `CPR_LLM_EFFORT`, then `medium`. It takes `low`, `medium`, `high`, `xhigh` or `max`, and is sent only to models that support reasoning; litellm maps it to each provider's own setting. A provider that does not accept a level returns an error, and the note shows it. The export records the effort sent and the reasoning tokens used.
 
 ## CLI
 
