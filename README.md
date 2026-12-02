@@ -42,21 +42,35 @@ python -m pip install --upgrade pip setuptools wheel
 pip install -e ".[dev,ui]" --no-build-isolation
 ```
 
-The model layer uses `litellm` and is a core dependency. Set a backend with `CPR_LLM_MODEL` (default `gpt-4o-mini`; a reasoning model is recommended) and the usual provider key. With no backend the tool degrades gracefully to the deterministic core.
+The model layer uses `litellm`, a core dependency, so any provider works. If a model call fails, the tool keeps the deterministic findings and shows a note that names the error, in the report, the JSON export and on stderr.
+
+### Choosing a model
+
+The model is picked in this order: the `--model` flag (or the Streamlit model field), then the `CPR_LLM_MODEL` environment variable, then the default `anthropic/claude-opus-5-5`. The written critique is the product, so the default is a strong reasoning model. Each provider needs its own key:
+
+```bash
+export ANTHROPIC_API_KEY=...   # dmc critique design.json --model anthropic/claude-opus-5-5
+export OPENAI_API_KEY=...      # dmc critique design.json --model openai/gpt-6.2-astra
+export GEMINI_API_KEY=...      # dmc critique design.json --model gemini/gemini-4-carbon
+ollama pull llama3.1           # dmc critique design.json --model ollama/llama3.1   (local, no key)
+```
+
+Reasoning effort is picked the same way: the `--effort` flag (or the Streamlit select), then `CPR_LLM_EFFORT`, then `high`. It takes `low`, `medium`, `high`, `xhigh` or `max`, and is sent only to models that support reasoning; litellm maps it to each provider's own setting. A provider that does not accept a level returns an error, and the note shows it. The export records the effort sent and the reasoning tokens used.
 
 ## CLI
 
 ```bash
-dmc critique examples/checkout_survey.json            # linter + model critique
-dmc critique examples/checkout_survey.json --no-llm   # deterministic core only
-dmc critique examples/checkout_survey.json --verify   # verification-chain mode
-dmc deliberate examples/checkout_survey.json          # critique foregrounded
-dmc report examples/checkout_survey.json              # full text report
-dmc export examples/checkout_survey.json -o out.json  # versioned JSON (cpr.dmc.export/1)
-dmc paradigm                                          # paradigm + rationale
+dmc critique examples/checkout_survey.json               # linter + model critique
+dmc critique examples/checkout_survey.json --no-llm      # deterministic core only
+dmc critique examples/checkout_survey.json --verify      # verification-chain mode
+dmc critique examples/checkout_survey.json --effort low  # less reasoning, faster and cheaper
+dmc deliberate examples/checkout_survey.json             # critique foregrounded
+dmc report examples/checkout_survey.json                 # full text report
+dmc export examples/checkout_survey.json -o out.json     # versioned JSON (cpr.dmc.export/1)
+dmc paradigm                                             # paradigm + rationale
 ```
 
-Every command that can call a model accepts `--no-llm`, `--verify`, and `--model`.
+Every command that can call a model accepts `--no-llm`, `--verify`, `--model` and `--effort`.
 
 ## Streamlit
 
@@ -64,7 +78,7 @@ Every command that can call a model accepts `--no-llm`, `--verify`, and `--model
 streamlit run deep_method_critic/app.py
 ```
 
-Frame A visual language: deep violet accent `#4f3d8f`, DM Sans and DM Mono, three-column layout, cream main, card rows with severity chips. The model's critique renders as ordered step cards, with verification chips in verification-chain mode.
+Frame A visual language: deep violet accent `#4f3d8f`, set once in `ui_state.py` and lightened for dark mode, DM Sans and DM Mono, three-column layout, cream main, card rows with severity chips. The model's critique renders as ordered step cards, with verification chips in verification-chain mode.
 
 ## The rule library
 
@@ -111,7 +125,7 @@ See `examples/` for a flawed design, a small-n usability test, and a clean desig
 
 ## Build
 
-- Rule-based deterministic core, additive model layer, graceful degradation.
+- Rule-based deterministic core and an additive model layer. A failed model call keeps the findings and names the error.
 - `paradigm` command and `--no-llm` flag, per the Phase II conventions.
 - pytest suite, CI on Python 3.10, 3.11, 3.12.
 - Versioned export `cpr.dmc.export/1`.
