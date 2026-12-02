@@ -151,6 +151,11 @@ def _has(text: str, needles) -> bool:
     return any(n in text for n in needles)
 
 
+def _has_word(text: str, needles) -> bool:
+    """Whole-word match: "moderated" must not match inside "unmoderated"."""
+    return any(re.search(rf"\b{re.escape(n)}\b", text) for n in needles)
+
+
 def _first_hit(text: str, needles) -> str:
     for n in needles:
         if n in text:
@@ -456,8 +461,10 @@ def r15_overgeneralized_frame(d: StudyDesign) -> Optional[CritiqueItem]:
 @rule
 def r16_demand_characteristics(d: StudyDesign) -> Optional[CritiqueItem]:
     m = _method_text(d)
-    moderated = _has(m, ("usability", "moderated", "lab", "interview", "think-aloud", "think aloud"))
-    evaluative = _has(f"{d.notes} {' '.join(d.claims)}".lower(), ("our product", "our design", "our feature", "prototype", "satisfaction", "prefer"))
+    moderated = _has_word(m, ("usability", "moderated", "lab", "interview", "interviews", "think-aloud", "think aloud"))
+    evaluative = _has_word(f"{d.notes} {' '.join(d.claims)}".lower(), (
+        "our product", "our design", "our feature", "prototype", "prototypes", "satisfaction",
+        "prefer", "prefers", "preferred", "preference", "preferences"))
     if moderated and evaluative:
         return CritiqueItem(
             "R16",

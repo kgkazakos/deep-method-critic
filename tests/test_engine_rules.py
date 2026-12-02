@@ -231,3 +231,24 @@ def test_clean_example_is_quiet(clean):
     assert "R05" not in ids
     assert "R10" not in ids
     assert "R13" not in ids
+
+
+# --- R16 whole-word matching (regression: "moderated" inside "unmoderated") --
+
+
+def test_r16_silent_for_unmoderated_survey():
+    d = StudyDesign(title="x", method="Unmoderated survey with a satisfaction rating",
+                    claims=["Most users prefer the new checkout."], notes="Evaluating our own prototype before launch.")
+    assert "R16" not in fired(d)
+
+
+def test_r16_fires_for_moderated_usability_with_evaluative_claim():
+    d = StudyDesign(title="x", method="Moderated usability test", claims=["Users preferred the new flow."])
+    assert "R16" in fired(d)
+
+
+def test_r16_lab_cue_needs_the_whole_word():
+    d = StudyDesign(title="x", method="collaborative survey", notes="our prototype")
+    assert "R16" not in fired(d)
+    d = StudyDesign(title="x", method="lab session", notes="our prototype")
+    assert "R16" in fired(d)
