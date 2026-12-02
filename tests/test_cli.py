@@ -69,3 +69,83 @@ def test_deliberate_no_llm_warns_but_runs():
 def test_critique_bad_path():
     r = CliRunner().invoke(cli, ["critique", "does_not_exist.json", "--no-llm"])
     assert r.exit_code != 0
+
+
+# --- model layer through the CLI (mocked litellm) ---------------------------
+
+
+class _Boom:
+    def supports_reasoning(self, model):
+        return True
+
+    def completion(self, **kwargs):
+        raise RuntimeError("UnsupportedParamsError: temperature")
+
+
+class _Ok:
+    def __init__(self):
+        self.calls = []
+
+    def supports_reasoning(self, model):
+        return True
+
+    def completion(self, **kwargs):
+        self.calls.append(kwargs)
+        return {"choices": [{"message": {"content": '[{"thought":"t","concern":"c","anchored_to":"R03"}]'}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 20,
+                          "completion_tokens_details": {"reasoning_tokens": 15}}}
+
+
+def _strip_volatile(export):
+    export = dict(export)
+    export.pop("generated_at")
+    return export
+
+
+def test_model_failure_keeps_no_llm_report_and_prints_note(monkeypatch):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "litellm", _Boom())
+    runner = CliRunner(mix_stderr=False) if "mix_stderr" in CliRunner.__init__.__code__.co_varnames else CliRunner()
+    r = runner.invoke(cli, ["critique", DESIGN, "--format", "json", "--model", "m"])
+    assert r.exit_code == 0
+    assert "model call failed (m): RuntimeError: UnsupportedParamsError: temperature" in r.stderr
+    got = json.loads(r.stdout)
+    base = json.loads(CliRunner().invoke(cli, ["critique", DESIGN, "--no-llm", "--format", "json"]).output)
+    assert got["model_note"].startswith("model call failed (m): RuntimeError")
+    for k in ("model", "effort", "usage", "model_note"):
+        got.pop(k), base.pop(k)
+    got["summary"].pop("verify_mode"), base["summary"].pop("verify_mode")
+    assert _strip_volatile(got) == _strip_volatile(base)
+
+
+def test_effort_and_reasoning_tokens_reach_export(monkeypatch):
+    import sys
+
+    fake = _Ok()
+    monkeypatch.setitem(sys.modules, "litellm", fake)
+    r = CliRunner().invoke(cli, ["critique", DESIGN, "--format", "json", "--model", "m", "--effort", "low"])
+    assert r.exit_code == 0
+    out = json.loads(r.output)
+    assert fake.calls[0]["reasoning_effort"] == "low"
+    assert out["effort"] == "low"
+    assert out["usage"] == {"calls": 1, "input_tokens": 10, "output_tokens": 20, "reasoning_tokens": 15}
+    assert out["model"] == "m"
+    assert out["model_note"] is None
+    assert out["schema"] == "cpr.dmc.export/1"
+
+
+def test_text_report_shows_effort_and_note(monkeypatch):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "litellm", _Ok())
+    r = CliRunner().invoke(cli, ["critique", DESIGN, "--model", "m", "--effort", "medium"])
+    assert "effort medium" in r.output
+    monkeypatch.setitem(sys.modules, "litellm", _Boom())
+    r = CliRunner().invoke(cli, ["critique", DESIGN, "--model", "m"])
+    assert "Note: model call failed (m)" in r.output
+
+
+def test_effort_rejects_unknown_value():
+    r = CliRunner().invoke(cli, ["critique", DESIGN, "--effort", "extreme"])
+    assert r.exit_code != 0

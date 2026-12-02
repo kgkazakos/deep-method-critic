@@ -11,33 +11,34 @@ from . import __version__
 from .engine import critique as run_critique
 from .engine import verify_deliberation
 from .io import load_design, render_report
-from .llm import DEFAULT_MODEL, backend_available, deliberate
+from .llm import DEFAULT_EFFORT, DEFAULT_MODEL, EFFORTS, backend_available, deliberate
 from .models import AI_PARADIGM, AI_PARADIGM_RATIONALE, CritiqueReport
 
 
-def _build_report(path, no_llm, verify, model):
+def _build_report(path, no_llm, verify, model, effort=None):
     design = load_design(path)
     items = run_critique(design)
-    steps = []
-    llm_used = False
-    if not no_llm:
-        steps = deliberate(design, items, model=model)
-        llm_used = bool(steps)
-        if verify:
-            steps = verify_deliberation(steps, items)
-    return CritiqueReport(
-        design=design,
-        items=items,
-        deliberation=steps,
-        llm_used=llm_used,
-        verify_mode=verify and not no_llm,
-    )
+    report = CritiqueReport(design=design, items=items, verify_mode=verify and not no_llm)
+    if no_llm:
+        return report
+    res = deliberate(design, items, model=model, effort=effort)
+    steps = verify_deliberation(res.steps, items) if verify else res.steps
+    report.deliberation = steps
+    report.llm_used = bool(steps)
+    report.model, report.effort, report.usage, report.model_note = res.model, res.effort, res.usage, res.note
+    if res.note:
+        click.echo(f"Note: {res.note}", err=True)
+    return report
 
 
 _llm_opts = [
     click.option("--no-llm", is_flag=True, help="Rule-based core only; no model layer."),
     click.option("--verify", is_flag=True, help="Verification-chain mode: engine grades each critique step against the findings."),
-    click.option("--model", default=None, help=f"litellm model (default: {DEFAULT_MODEL})."),
+    click.option("--model", default=None,
+                 help=f"litellm model id. Precedence: --model, CPR_LLM_MODEL, {DEFAULT_MODEL}."),
+    click.option("--effort", type=click.Choice(EFFORTS), default=None,
+                 help=f"Reasoning effort, sent only to reasoning-capable models. "
+                      f"Precedence: --effort, CPR_LLM_EFFORT, {DEFAULT_EFFORT}."),
 ]
 
 
@@ -61,9 +62,9 @@ def cli():
 @click.argument("path", type=click.Path(exists=True, dir_okay=False))
 @_add_opts
 @click.option("--format", "fmt", type=click.Choice(["text", "json"]), default="text")
-def critique(path, no_llm, verify, model, fmt):
+def critique(path, no_llm, verify, model, effort, fmt):
     """Critique a study DESIGN file (json/yaml)."""
-    report = _build_report(path, no_llm, verify, model)
+    report = _build_report(path, no_llm, verify, model, effort)
     if fmt == "json":
         click.echo(json.dumps(report.to_export(), indent=2))
     else:
@@ -73,7 +74,7 @@ def critique(path, no_llm, verify, model, fmt):
 @cli.command()
 @click.argument("path", type=click.Path(exists=True, dir_okay=False))
 @_add_opts
-def deliberate_cmd(path, no_llm, verify, model):
+def deliberate_cmd(path, no_llm, verify, model, effort):
     """Show the model's critique, foregrounded (model layer)."""
     if no_llm:
         click.echo("--no-llm: the model critique requires a model backend.", err=True)
@@ -81,7 +82,7 @@ def deliberate_cmd(path, no_llm, verify, model):
     elif not backend_available():
         click.echo("No model backend available (litellm not installed / no key).", err=True)
         click.echo("Showing deterministic findings only.\n", err=True)
-    report = _build_report(path, no_llm, verify, model)
+    report = _build_report(path, no_llm, verify, model, effort)
     click.echo(render_report(report))
 
 
@@ -92,9 +93,9 @@ cli.add_command(deliberate_cmd, name="deliberate")
 @cli.command()
 @click.argument("path", type=click.Path(exists=True, dir_okay=False))
 @_add_opts
-def report(path, no_llm, verify, model):
+def report(path, no_llm, verify, model, effort):
     """Full human-readable critique report."""
-    rep = _build_report(path, no_llm, verify, model)
+    rep = _build_report(path, no_llm, verify, model, effort)
     click.echo(render_report(rep))
 
 
@@ -102,9 +103,9 @@ def report(path, no_llm, verify, model):
 @click.argument("path", type=click.Path(exists=True, dir_okay=False))
 @_add_opts
 @click.option("-o", "--out", type=click.Path(dir_okay=False), default=None, help="Write JSON to this path.")
-def export(path, no_llm, verify, model, out):
+def export(path, no_llm, verify, model, effort, out):
     """Export the critique as versioned JSON (cpr.dmc.export/1)."""
-    rep = _build_report(path, no_llm, verify, model)
+    rep = _build_report(path, no_llm, verify, model, effort)
     payload = json.dumps(rep.to_export(), indent=2)
     if out:
         with open(out, "w", encoding="utf-8") as fh:

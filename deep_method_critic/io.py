@@ -31,6 +31,16 @@ def parse_design(text: str, suffix: str = ".json") -> StudyDesign:
     return StudyDesign.from_dict(data)
 
 
+def _model_line(report: CritiqueReport) -> str:
+    if not report.model:
+        return "off"
+    parts = [report.model, f"effort {report.effort or 'not sent'}"]
+    if report.usage:
+        u = report.usage
+        parts.append(f"{u.get('output_tokens', 0)} output tokens, {u.get('reasoning_tokens', 0)} reasoning")
+    return ("on" if report.llm_used else "no critique") + " (" + ", ".join(parts) + ")"
+
+
 # --- text rendering --------------------------------------------------------
 
 _CHIP = {
@@ -54,11 +64,9 @@ def render_report(report: CritiqueReport, width: int = 78) -> str:
         f"{s['total_items']} finding(s)  "
         f"[crit {bs['critical']} · major {bs['major']} · minor {bs['minor']} · info {bs['info']}]"
     )
-    out.append(
-        "model layer: "
-        + ("on" if report.llm_used else "off")
-        + (" · verification-chain: on" if report.verify_mode else "")
-    )
+    out.append("model layer: " + _model_line(report) + (" · verification-chain: on" if report.verify_mode else ""))
+    if report.model_note:
+        out.append(f"Note: {report.model_note}")
     out.append("")
 
     if not report.items:

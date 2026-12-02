@@ -1,9 +1,12 @@
+import sys
+
+import pytest
+
 from deep_method_critic import llm
 from deep_method_critic.models import StudyDesign
 
 
-def test_deliberate_degrades_gracefully_without_backend(monkeypatch):
-    # simulate no litellm at all
+def test_deliberate_names_missing_backend(monkeypatch):
     import builtins
 
     real_import = builtins.__import__
@@ -14,20 +17,17 @@ def test_deliberate_degrades_gracefully_without_backend(monkeypatch):
         return real_import(name, *a, **k)
 
     monkeypatch.setattr(builtins, "__import__", fake_import)
-    out = llm.deliberate(StudyDesign(title="x"), [])
-    assert out == []
+    res = llm.deliberate(StudyDesign(title="x"), [])
+    assert res.steps == []
+    assert "litellm is not importable" in res.note
 
 
-def test_deliberate_returns_empty_on_call_error(monkeypatch):
-    class Boom:
-        def completion(self, *a, **k):
-            raise RuntimeError("api down")
-
-    import sys
-
-    monkeypatch.setitem(sys.modules, "litellm", Boom())
-    out = llm.deliberate(StudyDesign(title="x"), [])
-    assert out == []
+def test_deliberate_reports_call_error(monkeypatch):
+    fake = FakeLitellm(raise_exc=RuntimeError("api down"))
+    monkeypatch.setitem(sys.modules, "litellm", fake)
+    res = llm.deliberate(StudyDesign(title="x"), [], model="m")
+    assert res.steps == []
+    assert res.note == "model call failed (m): RuntimeError: api down"
 
 
 def test_parse_steps_valid_json():
@@ -83,3 +83,123 @@ def test_build_prompt_includes_findings():
     prompt = llm._build_prompt(StudyDesign(title="T"), items)
     assert "R03" in prompt
     assert "STUDY DESIGN" in prompt
+
+
+# --- effort, usage, errors (mocked litellm; never a real call) -------------
+
+
+class FakeLitellm:
+    def __init__(self, content='[{"thought":"t","concern":"c","anchored_to":"R03"}]', reasoning=True,
+                 raise_exc=None, usage=None, refusal=None):
+        self.content, self.reasoning, self.raise_exc, self.refusal = content, reasoning, raise_exc, refusal
+        self.usage = usage if usage is not None else {
+            "prompt_tokens": 100, "completion_tokens": 50, "completion_tokens_details": {"reasoning_tokens": 30}}
+        self.calls = []
+
+    def supports_reasoning(self, model):
+        return self.reasoning
+
+    def completion(self, **kwargs):
+        self.calls.append(kwargs)
+        if self.raise_exc:
+            raise self.raise_exc
+        return {"choices": [{"message": {"content": self.content, "refusal": self.refusal}}], "usage": self.usage}
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    monkeypatch.delenv("CPR_LLM_EFFORT", raising=False)
+    monkeypatch.delenv("CPR_LLM_MODEL", raising=False)
+    f = FakeLitellm()
+    monkeypatch.setitem(sys.modules, "litellm", f)
+    return f
+
+
+def test_default_model_is_opus(fake):
+    res = llm.deliberate(StudyDesign(title="x"), [])
+    assert fake.calls[0]["model"] == "anthropic/claude-opus-5-5"
+    assert res.model == "anthropic/claude-opus-5-5"
+
+
+def test_effort_sent_to_reasoning_model(fake):
+    res = llm.deliberate(StudyDesign(title="x"), [], model="m")
+    assert fake.calls[0]["reasoning_effort"] == "high"
+    assert res.effort == "high"
+
+
+def test_effort_omitted_for_non_reasoning_model(fake):
+    fake.reasoning = False
+    res = llm.deliberate(StudyDesign(title="x"), [], model="ollama/llama3.1", effort="low")
+    assert "reasoning_effort" not in fake.calls[0]
+    assert res.effort is None
+
+
+def test_supports_reasoning_error_means_not_sent(fake):
+    def boom(model):
+        raise KeyError(model)
+
+    fake.supports_reasoning = boom
+    llm.deliberate(StudyDesign(title="x"), [], model="unknown/model")
+    assert "reasoning_effort" not in fake.calls[0]
+
+
+def test_no_sampling_params_sent(fake):
+    llm.deliberate(StudyDesign(title="x"), [], model="m")
+    assert not {"temperature", "top_p", "top_k"} & set(fake.calls[0])
+
+
+def test_effort_precedence(monkeypatch):
+    monkeypatch.delenv("CPR_LLM_EFFORT", raising=False)
+    assert llm.resolve_effort(None) == "high"
+    monkeypatch.setenv("CPR_LLM_EFFORT", "low")
+    assert llm.resolve_effort(None) == "low"
+    assert llm.resolve_effort("medium") == "medium"
+    monkeypatch.setenv("CPR_LLM_EFFORT", "extreme")
+    with pytest.raises(ValueError, match="CPR_LLM_EFFORT"):
+        llm.resolve_effort(None)
+
+
+def test_model_precedence(monkeypatch):
+    monkeypatch.delenv("CPR_LLM_MODEL", raising=False)
+    assert llm.resolve_model(None) == "anthropic/claude-opus-5-5"
+    monkeypatch.setenv("CPR_LLM_MODEL", "gemini/gemini-4-carbon")
+    assert llm.resolve_model(None) == "gemini/gemini-4-carbon"
+    assert llm.resolve_model("openai/gpt-6.2-astra") == "openai/gpt-6.2-astra"
+
+
+def test_usage_recorded(fake):
+    res = llm.deliberate(StudyDesign(title="x"), [], model="m")
+    assert res.usage == {"calls": 1, "input_tokens": 100, "output_tokens": 50, "reasoning_tokens": 30}
+
+
+def test_missing_reasoning_tokens_count_as_zero(fake):
+    fake.usage = {"prompt_tokens": 5, "completion_tokens": 7, "completion_tokens_details": None}
+    assert llm.deliberate(StudyDesign(title="x"), [], model="m").usage["reasoning_tokens"] == 0
+
+
+def test_key_like_strings_redacted(fake):
+    fake.raise_exc = RuntimeError("bad key sk-ant-abcdefghijklmnop and AIzaSyABCDEFGHIJKLMNOPQRSTUV\nsecond line")
+    note = llm.deliberate(StudyDesign(title="x"), [], model="m").note
+    assert "sk-ant" not in note and "AIza" not in note
+    assert note.count("[redacted]") == 2
+    assert "\n" not in note
+
+
+def test_note_truncated(fake):
+    fake.raise_exc = RuntimeError("x" * 1000)
+    note = llm.deliberate(StudyDesign(title="x"), [], model="m").note
+    assert len(note) < 400
+
+
+def test_refusal_named(fake):
+    fake.content, fake.refusal = None, "declined"
+    res = llm.deliberate(StudyDesign(title="x"), [], model="m")
+    assert res.note == "model returned no content (m): declined"
+    assert res.usage["calls"] == 1
+
+
+def test_unusable_reply_named(fake):
+    fake.content = "no json here"
+    res = llm.deliberate(StudyDesign(title="x"), [], model="m")
+    assert res.note.startswith("model reply unusable (m):")
+    assert res.steps == []

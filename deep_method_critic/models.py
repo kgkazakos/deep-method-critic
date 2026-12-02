@@ -217,6 +217,10 @@ class CritiqueReport:
     deliberation: list[DeliberationStep] = field(default_factory=list)
     llm_used: bool = False
     verify_mode: bool = False
+    model: Optional[str] = None  # litellm id that produced the critique, if a model was called
+    effort: Optional[str] = None  # reasoning effort actually sent, or None when not sent
+    usage: Optional[dict[str, int]] = None  # calls, input/output/reasoning token totals
+    model_note: Optional[str] = None  # why there is no model critique, when a call was made and failed
     generated_at: str = field(
         default_factory=lambda: _dt.datetime.now(_dt.timezone.utc)
         .replace(microsecond=0)
@@ -246,4 +250,8 @@ class CritiqueReport:
             "summary": self.summary(),
             "items": [it.to_dict() for it in self.items],
             "deliberation": [d.to_dict() for d in self.deliberation],
+            "model": self.model,
+            "effort": self.effort,
+            "usage": self.usage,
+            "model_note": self.model_note,
         }

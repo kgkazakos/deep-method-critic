@@ -26,17 +26,20 @@ try:
     from deep_method_critic.engine import critique as run_critique
     from deep_method_critic.engine import verify_deliberation
     from deep_method_critic.io import parse_design
-    from deep_method_critic.llm import DEFAULT_MODEL, backend_available, deliberate
+    from deep_method_critic.llm import EFFORTS, backend_available, deliberate, resolve_effort, resolve_model
     from deep_method_critic.models import AI_PARADIGM, CritiqueReport, Severity, StudyDesign
 except Exception:  # pragma: no cover
     from engine import critique as run_critique  # type: ignore
     from engine import verify_deliberation  # type: ignore
     from io import parse_design  # type: ignore
-    from llm import DEFAULT_MODEL, backend_available, deliberate  # type: ignore
+    from llm import EFFORTS, backend_available, deliberate, resolve_effort, resolve_model  # type: ignore
     from models import AI_PARADIGM, CritiqueReport, Severity, StudyDesign  # type: ignore
 
 # --- design tokens ---------------------------------------------------------
-ACCENT = "#4f3d8f"
+try:
+    from deep_method_critic.ui_state import ACCENT
+except Exception:  # pragma: no cover
+    from ui_state import ACCENT  # type: ignore
 ACCENT_HOVER = "#3d2f70"
 ACCENT_SOFT = "#8a78c4"
 SEV_COLOR = {
@@ -218,10 +221,13 @@ with st.sidebar:
     st.markdown('<div class="side-h">Model layer (optional)</div>', unsafe_allow_html=True)
     use_llm = st.toggle("Enable the model critique", value=False,
                         help="Runs a reasoning model to produce a step-by-step critique on top of the deterministic findings. Requires a litellm backend and an API key. Off by default; the findings work without it.")
-    model = DEFAULT_MODEL
+    model = resolve_model(None)
+    effort = resolve_effort(None)
     api_key = ""
     if use_llm:
-        model = st.text_input("Model (litellm)", value=DEFAULT_MODEL, help="Any litellm-routable model. A reasoning model is recommended.")
+        model = st.text_input("Model (litellm)", value=model, help="Any litellm-routable model. A reasoning model is recommended.")
+        effort = st.selectbox("Reasoning effort", EFFORTS, index=EFFORTS.index(effort),
+                              help="Sent only to reasoning-capable models; litellm maps it to each provider's setting.")
         api_key = st.text_input("OpenAI API key (optional)", value="", type="password", help="Sets OPENAI_API_KEY for this session. For other providers set their env var before launching.")
         if not backend_available():
             st.warning("litellm is not importable. Install it to use the model layer.")
@@ -327,21 +333,23 @@ else:
     if use_llm:
         if api_key:
             os.environ["OPENAI_API_KEY"] = api_key
-        sig = json.dumps(design.to_dict(), sort_keys=True) + "|" + model
+        sig = json.dumps(design.to_dict(), sort_keys=True) + "|" + model + "|" + effort
         cache = st.session_state.setdefault("delib_cache", {})
         if sig not in cache:
             with st.spinner("Deliberating…"):
-                cache[sig] = deliberate(design, items, model=model)
-        raw = cache[sig]
-        llm_used = bool(raw)
-        steps = [replace(s) for s in raw]
+                cache[sig] = deliberate(design, items, model=model, effort=effort)
+        res = cache[sig]
+        llm_used = bool(res.steps)
+        steps = [replace(s) for s in res.steps]
         if verify:
             verify_deliberation(steps, items)
-        if not raw:
-            st.info("Model layer is on but returned nothing. Check that litellm is installed and your API key is set. The deterministic findings below are unaffected.")
+        if res.note:
+            st.warning(f"{res.note}. The deterministic findings below are unaffected.")
 
     report = CritiqueReport(design=design, items=items, deliberation=steps,
                             llm_used=llm_used, verify_mode=verify and use_llm)
+    if use_llm:
+        report.model, report.effort, report.usage, report.model_note = res.model, res.effort, res.usage, res.note
     bs = report.summary()["by_severity"]
 
     st.markdown("<div style='height:14px'></div>", unsafe_allow_html=True)
