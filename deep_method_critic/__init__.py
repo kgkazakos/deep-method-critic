@@ -8,7 +8,7 @@ to the linter's findings.
 
 from __future__ import annotations
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 from .engine import critique, verify_deliberation
 from .llm import deliberate
